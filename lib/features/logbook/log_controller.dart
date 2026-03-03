@@ -7,24 +7,23 @@ class LogController {
 
   final MongoService _mongoService = MongoService();
 
-  LogController() {
-    init();
-  }
+  LogController();
 
   // 🔌 INIT DATABASE
-  Future<void> init() async {
+  Future<List<LogModel>> init() async {
     await _mongoService.connect();
-    await loadFromCloud();
+    return await loadFromCloud();
   }
 
   // 📥 LOAD DATA FROM ATLAS
-  Future<void> loadFromCloud() async {
+  Future<List<LogModel>> loadFromCloud() async {
     final logs = await _mongoService.getAllLogs();
     logsNotifier.value = logs;
+    return logs;
   }
 
   // ➕ ADD LOG
-  Future<void> addLog(
+  Future<List<LogModel>> addLog(
     String title,
     String desc, {
     String category = 'Pribadi',
@@ -37,11 +36,11 @@ class LogController {
     );
 
     await _mongoService.insertLog(newLog);
-    await loadFromCloud();
+    return await loadFromCloud();
   }
 
   // ✏ UPDATE LOG
-  Future<void> updateLog(
+  Future<List<LogModel>> updateLog(
     int index,
     String title,
     String desc, {
@@ -65,17 +64,17 @@ class LogController {
     }
 
     await _mongoService.insertLog(updatedLog);
-    await loadFromCloud();
+    return await loadFromCloud();
   }
 
   // 🗑 DELETE LOG
-  Future<void> removeLog(int index) async {
+  Future<List<LogModel>> removeLog(int index) async {
     final log = logsNotifier.value[index];
 
     if (log.id != null) {
       await _mongoService.deleteLog(log.id!);
     }
 
-    await loadFromCloud();
+    return await loadFromCloud();
   }
 }

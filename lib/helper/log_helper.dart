@@ -1,4 +1,5 @@
 import 'dart:developer' as dev;
+import 'dart:io';
 import 'package:intl/intl.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
@@ -17,16 +18,46 @@ class LogHelper {
     if (muteList.split(',').contains(source)) return;
 
     try {
-      String timestamp = DateFormat('HH:mm:ss').format(DateTime.now());
+      DateTime now = DateTime.now();
+      String timestamp = DateFormat('HH:mm:ss').format(now);
+      String dateStamp = DateFormat('dd-MM-yyyy').format(now);
 
       String label = _getLabel(level);
       String color = _getColor(level);
 
-      dev.log(message, name: source, time: DateTime.now(), level: level * 100);
+      // Log ke terminal (hanya jika level <= configLevel)
+      // Spesifikasi: log hanya muncul jika LOG_LEVEL disetel ke 3
+      if (configLevel == 3) {
+        dev.log(message, name: source, time: now, level: level * 100);
+        print('$color[$timestamp] [$label] ($source): $message\x1B[0m');
+      }
 
-      print('$color[$timestamp] [$label] ($source): $message\x1B[0m');
+      // 2️⃣ TULIS KE FILE
+      await _logToFile(dateStamp, timestamp, label, source, message);
     } catch (e) {
       dev.log('Failed to write log: $e', name: 'LogHelper', level: 1000);
+    }
+  }
+
+  static Future<void> _logToFile(
+    String date,
+    String time,
+    String label,
+    String source,
+    String message,
+  ) async {
+    try {
+      final Directory logDir = Directory('logs');
+      if (!await logDir.exists()) {
+        await logDir.create(recursive: true);
+      }
+
+      final File logFile = File('${logDir.path}/$date.log');
+      final String logEntry = '[$time] [$label] ($source): $message\n';
+
+      await logFile.writeAsString(logEntry, mode: FileMode.append);
+    } catch (e) {
+      dev.log('File Log Error: $e', name: 'LogHelper');
     }
   }
 

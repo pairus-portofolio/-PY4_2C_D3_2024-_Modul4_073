@@ -44,10 +44,12 @@ class _LogViewState extends State<LogView> {
 
   String _searchQuery = '';
   String _selectedCategory = 'Pribadi'; // untuk dialog add/edit
+  late Future<List<LogModel>> _logFuture;
 
   @override
   void initState() {
     super.initState();
+    _logFuture = _controller.init();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showWelcomeDialog();
     });
@@ -100,11 +102,13 @@ class _LogViewState extends State<LogView> {
         onSubmit: (category) {
           if (_titleController.text.isNotEmpty &&
               _descController.text.isNotEmpty) {
-            _controller.addLog(
-              _titleController.text,
-              _descController.text,
-              category: category,
-            );
+            setState(() {
+              _logFuture = _controller.addLog(
+                _titleController.text,
+                _descController.text,
+                category: category,
+              );
+            });
             _titleController.clear();
             _descController.clear();
             Navigator.pop(context);
@@ -136,12 +140,14 @@ class _LogViewState extends State<LogView> {
         onSubmit: (category) {
           if (_titleController.text.isNotEmpty &&
               _descController.text.isNotEmpty) {
-            _controller.updateLog(
-              index,
-              _titleController.text,
-              _descController.text,
-              category: category,
-            );
+            setState(() {
+              _logFuture = _controller.updateLog(
+                index,
+                _titleController.text,
+                _descController.text,
+                category: category,
+              );
+            });
             _titleController.clear();
             _descController.clear();
             Navigator.pop(context);
@@ -157,166 +163,187 @@ class _LogViewState extends State<LogView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: // Ganti AppBar di LogView dengan ini:
-          AppBar(
-            elevation: 0,
-            flexibleSpace: Container(
+      AppBar(
+        elevation: 0,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Theme.of(context).primaryColor,
+                Theme.of(context).primaryColor.withOpacity(0.7),
+              ],
+            ),
+          ),
+        ),
+        title: Row(
+          children: [
+            // Avatar
+            Container(
+              padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Theme.of(context).primaryColor,
-                    Theme.of(context).primaryColor.withOpacity(0.7),
-                  ],
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: CircleAvatar(
+                radius: 16,
+                backgroundColor: Colors.white,
+                child: Text(
+                  widget.username.isNotEmpty
+                      ? widget.username[0].toUpperCase()
+                      : 'U',
+                  style: TextStyle(
+                    color: Theme.of(context).primaryColor,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
-            title: Row(
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // Avatar
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
-                  child: CircleAvatar(
-                    radius: 16,
-                    backgroundColor: Colors.white,
-                    child: Text(
-                      widget.username.isNotEmpty ? widget.username[0].toUpperCase() : 'U',
-                      style: TextStyle(
-                        color: Theme.of(context).primaryColor,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
+                const Text(
+                  'My Logbook',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w400),
                 ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'My Logbook',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w400),
-                    ),
-                    Text(
-                      widget.username,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                  ],
+                Text(
+                  widget.username,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
-            actions: [
-              // Notification badge (optional)
-              IconButton(
-                icon: Badge(
-                  label: ValueListenableBuilder<List<LogModel>>(
-                    valueListenable: _controller.logsNotifier,
-                    builder: (context, logs, _) => Text('${logs.length}'),
-                  ),
-                  child: const Icon(Icons.notifications_outlined),
-                ),
-                onPressed: () {
-                  // Show notifications or stats
-                },
+          ],
+        ),
+        actions: [
+          // Notification badge (optional)
+          IconButton(
+            icon: Badge(
+              label: ValueListenableBuilder<List<LogModel>>(
+                valueListenable: _controller.logsNotifier,
+                builder: (context, logs, _) => Text('${logs.length}'),
               ),
-              // Logout with animation
-              IconButton(
-                icon: const Icon(Icons.logout_rounded),
-                onPressed: () {
-                  Navigator.pushAndRemoveUntil(
-                    context,
-                    PageRouteBuilder(
-                      pageBuilder: (context, animation, secondaryAnimation) =>
-                          const OnboardingView(),
-                      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+              child: const Icon(Icons.notifications_outlined),
+            ),
+            onPressed: () {
+              // Show notifications or stats
+            },
+          ),
+          // Logout with animation
+          IconButton(
+            icon: const Icon(Icons.logout_rounded),
+            onPressed: () {
+              Navigator.pushAndRemoveUntil(
+                context,
+                PageRouteBuilder(
+                  pageBuilder: (context, animation, secondaryAnimation) =>
+                      const OnboardingView(),
+                  transitionsBuilder:
+                      (context, animation, secondaryAnimation, child) {
                         return FadeTransition(opacity: animation, child: child);
                       },
-                    ),
-                    (route) => false,
-                  );
-                },
-              ),
-            ],
+                ),
+                (route) => false,
+              );
+            },
           ),
+        ],
+      ),
       body: Column(
         children: [
           // ─── Search TextField ──────────────────────────────
-Container(
-              margin: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withOpacity(0.1),
-                    spreadRadius: 1,
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: TextField(
-                controller: _searchController,
-                decoration: InputDecoration(
-                  hintText: 'Cari catatan...',
-                  hintStyle: TextStyle(color: Colors.grey[400]),
-                  prefixIcon: Icon(
-                    Icons.search_rounded,
-                    color: Theme.of(context).primaryColor,
-                  ),
-                  suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _searchController,
-                    builder: (ctx, val, child) => val.text.isNotEmpty
-                        ? IconButton(
-                            icon: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.grey[200],
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.clear_rounded,
-                                size: 16,
-                                color: Colors.grey[600],
-                              ),
-                            ),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide.none,
-                  ),
-                  filled: true,
-                  fillColor: Colors.transparent,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          Container(
+            margin: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.grey.withOpacity(0.1),
+                  spreadRadius: 1,
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
-                onChanged: (value) {
-                  setState(() => _searchQuery = value.toLowerCase());
-                },
-              ),
+              ],
             ),
+            child: TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                hintText: 'Cari catatan...',
+                hintStyle: TextStyle(color: Colors.grey[400]),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: Theme.of(context).primaryColor,
+                ),
+                suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _searchController,
+                  builder: (ctx, val, child) => val.text.isNotEmpty
+                      ? IconButton(
+                          icon: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Colors.grey[200],
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.clear_rounded,
+                              size: 16,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                filled: true,
+                fillColor: Colors.transparent,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+              ),
+              onChanged: (value) {
+                setState(() => _searchQuery = value.toLowerCase());
+              },
+            ),
+          ),
 
           // ─── Daftar Catatan ────────────────────────────────
           Expanded(
-            child: ValueListenableBuilder<List<LogModel>>(
-              valueListenable: _controller.logsNotifier,
-              builder: (context, logs, child) {
+            child: FutureBuilder<List<LogModel>>(
+              future: _logFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (snapshot.hasError) {
+                  return Center(child: Text('Error: ${snapshot.error}'));
+                }
+
+                if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                  return const _EmptyState(isSearching: false);
+                }
+
+                final logs = snapshot.data!;
                 final filteredLogs = logs.where((log) {
                   return log.title.toLowerCase().contains(_searchQuery);
                 }).toList();
 
-                // ─ Empty State ─────────────────────────────
-                if (filteredLogs.isEmpty) {
-                  return _EmptyState(isSearching: _searchQuery.isNotEmpty);
+                if (filteredLogs.isEmpty && _searchQuery.isNotEmpty) {
+                  return const _EmptyState(isSearching: true);
                 }
 
                 // ─ List Catatan ────────────────────────────
@@ -404,7 +431,9 @@ Container(
                       },
                       onDismissed: (direction) {
                         final originalIndex = logs.indexOf(log);
-                        _controller.removeLog(originalIndex);
+                        setState(() {
+                          _logFuture = _controller.removeLog(originalIndex);
+                        });
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('Catatan "${log.title}" dihapus.'),
@@ -541,7 +570,7 @@ Container(
           style: TextStyle(fontWeight: FontWeight.w600, letterSpacing: 0.5),
         ),
       ),
-    );  
+    );
   }
 }
 
